@@ -26,7 +26,11 @@ if (fs.existsSync(envFile)) {
 }
 
 const V2 = '/api/v2';
-const TMDB_KEY = process.env.TMDB_API_KEY || '';
+// TMDB v3 api key baked in as a fallback so the catalogue also works on hosts
+// (e.g. Vercel) where no environment variable is configured. It is a public
+// read-only key; set TMDB_API_KEY to override it.
+const FALLBACK_TMDB_KEY = '2e9a87541f587145bd811002d0fb9252';
+const TMDB_KEY = process.env.TMDB_API_KEY || FALLBACK_TMDB_KEY;
 
 // Demo fixtures: the catalogue comes from TMDB, the streams are public test
 // assets so the playback contract can be exercised without shipping content.
