@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background: #07070b;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrim-b {
+  background: linear-gradient(to top, #07070b 6%, rgba(7, 7, 11, 0.72) 38%, rgba(7, 7, 11, 0) 100%);
+}
+
+.scrim-l {
+  background: linear-gradient(to right, rgba(7, 7, 11, 0.92) 0%, rgba(7, 7, 11, 0.4) 45%, rgba(7, 7, 11, 0) 78%);
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition;
+  }
+  .btn-primary {
+    @apply btn bg-white text-ink-950 hover:bg-white/90;
+  }
+  .btn-hype {
+    @apply btn bg-hype-500 text-white shadow-glow hover:bg-hype-400;
+  }
+  .btn-ghost {
+    @apply btn border border-white/15 bg-white/5 text-white/90 hover:bg-white/10;
+  }
+  .card-sheen {
+    @apply absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10;
+  }
+}

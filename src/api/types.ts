@@ -1,0 +1,84 @@
+export type MediaType = 'movie' | 'tv';
+
+export interface Card {
+  id: string;
+  type: MediaType;
+  title: string;
+  overview: string;
+  year: string | null;
+  rating: number | null;
+  poster: string | null;
+  backdrop: string | null;
+}
+
+export interface Rail {
+  id: string;
+  title: string;
+  items: Card[];
+}
+
+export interface HomeResponse {
+  rails: Rail[];
+}
+
+export interface Paged<T> {
+  items: T[];
+  page: number;
+  totalPages: number;
+}
+
+export interface CastMember {
+  id: string;
+  name: string;
+  role: string | null;
+  photo: string | null;
+}
+
+export interface Season {
+  number: number;
+  name: string;
+  episodes: number;
+}
+
+export interface SubjectDetail extends Card {
+  tagline: string | null;
+  runtime: number | null;
+  genres: string[];
+  seasons: Season[];
+  cast: CastMember[];
+  similar: Card[];
+}
+
+export interface PlaySource {
+  sourceId: string;
+  label: string;
+  playbackType: 'hls' | 'dash';
+  format: string;
+  resolutions: string;
+  url: string;
+  signHeaderKey: string;
+  signCookie: string;
+  protected: boolean;
+}
+
+export interface PlayResponse {
+  subjectId: string;
+  playSessionId: string;
+  gate: { limited: boolean; freeSeconds: number };
+  sources: PlaySource[];
+}
+
+export interface SessionResponse {
+  tier: 'anon' | 'member';
+  subjectId: string;
+  lang: string;
+  playHeaderKey: string;
+}
+
+export interface Flags {
+  rails: boolean;
+  dash: boolean;
+  shareUnlock: boolean;
+  localeSwitch: boolean;
+  signedPlayback: boolean;
+}
