@@ -15,8 +15,34 @@ const NAV = [
   { to: '/browse/movie', label: 'Films' },
   { to: '/browse/tv', label: 'Series' },
   { to: '/search', label: 'Search' },
-  { to: '/list', label: 'My List' }
+  { to: '/list', label: 'My list' }
 ];
+
+function NavItem({ to, label }: { to: string; label: string }) {
+  const href = useHref();
+  return (
+    <NavLink
+      to={href(to)}
+      end={to === '/'}
+      className={({ isActive }) =>
+        `relative shrink-0 py-1 text-[13.5px] transition-colors ${
+          isActive ? 'text-paper' : 'text-mist-400 hover:text-paper'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {label}
+          <span
+            className={`absolute -bottom-0.5 left-0 h-px w-full origin-left bg-lamp-500 transition-transform duration-300 ${
+              isActive ? 'scale-x-100' : 'scale-x-0'
+            }`}
+          />
+        </>
+      )}
+    </NavLink>
+  );
+}
 
 export default function Header({ tier, onSignIn, onSignOut }: Props) {
   const href = useHref();
@@ -32,27 +58,16 @@ export default function Header({ tier, onSignIn, onSignOut }: Props) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/5 bg-ink-950/70 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-5 sm:px-8">
-        <NavLink to={href('/')} className="flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-hype-500 text-sm font-black text-white">H</span>
-          <span className="text-[15px] font-semibold tracking-tight">HypeStream</span>
+    <header className="sticky top-0 z-40 border-b border-paper/10 bg-ink-950/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-5 sm:px-8">
+        <NavLink to={href('/')} className="flex items-center gap-2.5">
+          <span className="h-[7px] w-[7px] rounded-full bg-lamp-500 shadow-[0_0_12px_rgba(226,160,63,0.85)]" />
+          <span className="font-display text-[22px] leading-none tracking-tight">HypeStream</span>
         </NavLink>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-6 md:flex">
           {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={href(item.to)}
-              end={item.to === '/'}
-              className={({ isActive }) =>
-                `rounded-full px-3 py-1.5 text-sm transition ${
-                  isActive ? 'bg-white/10 text-white' : 'text-white/60 hover:text-white'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
+            <NavItem key={item.to} to={item.to} label={item.label} />
           ))}
         </nav>
 
@@ -61,26 +76,41 @@ export default function Header({ tier, onSignIn, onSignOut }: Props) {
             aria-label="Language"
             value={active}
             onChange={(event) => switchLocale(event.target.value as Locale)}
-            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 outline-none"
+            className="rounded-full border border-paper/15 bg-transparent px-3 py-1.5 text-xs text-mist-400 outline-none transition-colors hover:text-paper"
           >
             {LOCALES.map((code) => (
-              <option key={code} value={code} className="bg-ink-900">
+              <option key={code} value={code} className="bg-ink-900 text-paper">
                 {LOCALE_LABELS[code]}
               </option>
             ))}
           </select>
 
           {tier === 'member' ? (
-            <button type="button" onClick={onSignOut} className="btn-ghost !px-4 !py-1.5 !text-xs">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="rounded-full border border-paper/25 px-4 py-1.5 text-xs font-medium text-paper transition-colors hover:border-lamp-500 hover:text-lamp-300"
+            >
               Sign out
             </button>
           ) : (
-            <button type="button" onClick={onSignIn} className="btn-hype !px-4 !py-1.5 !text-xs">
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="rounded-full border border-paper/25 px-4 py-1.5 text-xs font-medium text-paper transition-colors hover:border-lamp-500 hover:text-lamp-300"
+            >
               Sign in
             </button>
           )}
         </div>
       </div>
+
+      {/* Small screens get the same destinations as a row instead of hiding them. */}
+      <nav className="no-scrollbar flex gap-6 overflow-x-auto border-t border-paper/[0.06] px-5 py-2.5 sm:px-8 md:hidden">
+        {NAV.map((item) => (
+          <NavItem key={item.to} to={item.to} label={item.label} />
+        ))}
+      </nav>
     </header>
   );
 }

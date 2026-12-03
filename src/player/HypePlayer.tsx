@@ -116,7 +116,7 @@ export default function HypePlayer({ source, poster, onFatal, startAt = 0, onTim
   }, [source, onFatal]);
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-black ring-1 ring-white/10">
+    <div className="relative overflow-hidden rounded-print bg-black ring-1 ring-paper/10">
       <video
         ref={videoRef}
         poster={poster ?? undefined}
@@ -126,8 +126,8 @@ export default function HypePlayer({ source, poster, onFatal, startAt = 0, onTim
         muted
         className="aspect-video w-full bg-black"
       />
-      <div className="pointer-events-none absolute left-4 top-4 rounded-full bg-black/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-white/70 backdrop-blur">
-        {source.format} · {source.resolutions}
+      <div className="pointer-events-none absolute left-4 top-4 rounded-full bg-ink-950/70 px-3 py-1 text-[11px] tabular-nums text-paper/80 backdrop-blur">
+        {source.format} <span className="mx-1 text-mist-600">/</span> {source.resolutions}
       </div>
     </div>
   );

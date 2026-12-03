@@ -106,18 +106,25 @@ export default function Browse() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{mediaType === 'tv' ? 'Series' : 'Films'}</h1>
-        <label className="ml-auto flex items-center gap-2 text-xs text-white/40">
+    <div className="mx-auto max-w-7xl space-y-8 px-5 py-10 sm:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="font-display text-[clamp(2.2rem,4vw,3rem)] leading-none text-paper">
+            {mediaType === 'tv' ? 'Series' : 'Films'}
+          </h1>
+          <p className="text-[13px] text-mist-500">
+            {loading ? 'Loading the catalogue' : `${items.length} of ${totalPages} pages`}
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-[13px] text-mist-500">
           Sort
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as SortKey)}
-            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 outline-none"
+            className="rounded-full border border-paper/15 bg-transparent px-3.5 py-1.5 text-[13px] text-paper outline-none transition-colors hover:border-paper/35"
           >
             {SORTS.map((option) => (
-              <option key={option.value} value={option.value} className="bg-ink-900">
+              <option key={option.value} value={option.value} className="bg-ink-900 text-paper">
                 {option.label}
               </option>
             ))}
@@ -125,14 +132,8 @@ export default function Browse() {
         </label>
       </div>
 
-      <div className="no-scrollbar flex max-w-full gap-2 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setGenre(null)}
-          className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition ${
-            genre === null ? 'bg-white text-ink-950' : 'bg-white/5 text-white/60 hover:text-white'
-          }`}
-        >
+      <div className="no-scrollbar -mx-5 flex max-w-full gap-1 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+        <button type="button" onClick={() => setGenre(null)} className={genre === null ? 'chip-on' : 'chip-off'}>
           All
         </button>
         {genres.map((g) => (
@@ -140,9 +141,7 @@ export default function Browse() {
             key={g.id}
             type="button"
             onClick={() => setGenre(String(g.id))}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition ${
-              genre === String(g.id) ? 'bg-white text-ink-950' : 'bg-white/5 text-white/60 hover:text-white'
-            }`}
+            className={genre === String(g.id) ? 'chip-on' : 'chip-off'}
           >
             {g.name}
           </button>
@@ -152,26 +151,36 @@ export default function Browse() {
       {loading ? (
         <Spinner label="Filtering" />
       ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-            {items.map((item) => (
-              <div key={`${item.type}-${item.id}`} className="w-full">
-                <MediaCard item={item} />
-              </div>
-            ))}
-          </div>
+        <div className="space-y-8">
+          {items.length ? (
+            <div className="grid grid-cols-3 gap-x-3.5 gap-y-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+              {items.map((item) => (
+                <div key={`${item.type}-${item.id}`} className="w-full">
+                  <MediaCard item={item} />
+                </div>
+              ))}
+            </div>
+          ) : null}
 
-          {error ? <p className="text-sm text-hype-400">{error}</p> : null}
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
 
           {items.length && page < totalPages ? (
             <div className="flex justify-center">
               <button type="button" onClick={loadMore} disabled={loadingMore} className="btn-ghost disabled:opacity-50">
-                {loadingMore ? 'Loading…' : `Load more (${page}/${totalPages})`}
+                {loadingMore ? 'Loading…' : 'Load more'}
               </button>
             </div>
           ) : null}
 
-          {!items.length && !error ? <p className="text-sm text-white/40">Nothing in this filter.</p> : null}
+          {!items.length && !error ? (
+            <p className="text-sm text-mist-500">
+              Nothing in this filter. Try another genre, or{' '}
+              <button type="button" onClick={() => setGenre(null)} className="text-paper underline underline-offset-4">
+                clear it
+              </button>
+              .
+            </p>
+          ) : null}
         </div>
       )}
     </div>

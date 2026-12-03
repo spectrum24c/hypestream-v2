@@ -38,28 +38,35 @@ export default function Search() {
   }, [query]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
-        <input
-          autoFocus
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Films, series, people"
-          className="w-full max-w-xl rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none placeholder:text-white/30 focus:border-hype-500/60"
-        />
+    <div className="mx-auto max-w-7xl space-y-9 px-5 py-10 sm:px-8">
+      <div className="max-w-2xl space-y-4">
+        <h1 className="font-display text-[clamp(2.2rem,4vw,3rem)] leading-none text-paper">Search</h1>
+        {/* A ruled line reads as a box office / ticket counter rather than another rounded input. */}
+        <div className="border-b border-paper/20 transition-colors focus-within:border-lamp-500">
+          <input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Films, series, people"
+            aria-label="Search films, series and people"
+            className="w-full bg-transparent pb-3 text-lg text-paper outline-none placeholder:text-mist-600 focus-visible:outline-none"
+          />
+        </div>
+        <p className="text-[13px] text-mist-600">
+          {query.trim() ? (loading ? 'Searching…' : `${items.length} result${items.length === 1 ? '' : 's'}`) : 'Start typing a title.'}
+        </p>
       </div>
 
-      {loading ? (
+      {loading && !items.length ? (
         <Spinner label="Searching" />
       ) : items.length ? (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+        <div className="grid grid-cols-3 gap-x-3.5 gap-y-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
           {items.map((item) => (
             <MediaCard key={`${item.type}-${item.id}`} item={item} />
           ))}
         </div>
-      ) : touched && query.trim() ? (
-        <p className="text-sm text-white/40">Nothing matched that. Try a shorter title.</p>
+      ) : touched && query.trim() && !loading ? (
+        <p className="text-sm text-mist-500">Nothing matched that. Try a shorter title.</p>
       ) : null}
     </div>
   );

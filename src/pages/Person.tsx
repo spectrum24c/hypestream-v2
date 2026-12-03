@@ -24,7 +24,7 @@ export default function Person() {
     return () => controller.abort();
   }, [id]);
 
-  if (error) return <p className="px-5 py-10 text-sm text-hype-400 sm:px-8">{error}</p>;
+  if (error) return <p className="px-5 py-10 text-sm text-danger sm:px-8">{error}</p>;
   if (!person) return <Spinner label="Loading person" />;
 
   const facts = [
@@ -35,35 +35,36 @@ export default function Person() {
   ].filter(([, value]) => Boolean(value)) as [string, string][];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-5 py-8 sm:px-8">
-      <div className="flex flex-col gap-6 sm:flex-row">
-        <div className="h-[240px] w-[180px] shrink-0 overflow-hidden rounded-2xl bg-ink-800 ring-1 ring-white/10">
+    <div className="mx-auto max-w-6xl space-y-14 px-5 py-10 sm:px-8">
+      <div className="flex flex-col gap-8 sm:flex-row sm:gap-10">
+        <div className="print h-[260px] w-[196px] shrink-0 self-start">
           {person.photo ? <img src={person.photo} alt={person.name} className="h-full w-full object-cover" /> : null}
         </div>
-        <div className="space-y-3">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{person.name}</h1>
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-white/50">
+        <div className="max-w-2xl space-y-5">
+          <h1 className="font-display text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[0.95] text-paper">{person.name}</h1>
+          <dl className="flex flex-wrap gap-x-8 gap-y-2 text-[13px]">
             {facts.map(([label, value]) => (
               <div key={label} className="flex gap-2">
-                <dt className="uppercase tracking-widest text-white/30">{label}</dt>
-                <dd className="text-white/70">{value}</dd>
+                <dt className="text-mist-600">{label}</dt>
+                <dd className="text-paper/80">{value}</dd>
               </div>
             ))}
           </dl>
           {person.biography ? (
-            <p className="max-w-3xl text-sm leading-relaxed text-white/60 line-clamp-[12]">
-              {person.biography}
-            </p>
+            <p className="max-w-[65ch] text-[15px] leading-7 text-paper/70 line-clamp-[12]">{person.biography}</p>
           ) : (
-            <p className="text-sm text-white/40">No biography on record.</p>
+            <p className="text-sm text-mist-500">No biography on record.</p>
           )}
         </div>
       </div>
 
       {person.knownFor.length ? (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight">Known for</h2>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+        <section className="space-y-5">
+          <div className="flex items-baseline gap-4">
+            <h2 className="font-display text-[26px] leading-none text-paper">Known for</h2>
+            <span className="rail-rule" aria-hidden="true" />
+          </div>
+          <div className="grid grid-cols-3 gap-x-3.5 gap-y-6 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
             {person.knownFor.map((item) => (
               <MediaCard key={`${item.type}-${item.id}`} item={item} />
             ))}

@@ -15,9 +15,10 @@ import { api } from './api/endpoints';
 
 function NotFound() {
   return (
-    <div className="px-5 py-20 text-sm text-white/50 sm:px-8">
-      Nothing here.{' '}
-      <Link to="/" className="text-hype-400">
+    <div className="mx-auto max-w-2xl space-y-4 px-5 py-24 sm:px-8">
+      <p className="font-display text-[36px] leading-none text-paper">Nothing here.</p>
+      <p className="text-sm text-mist-400">That address does not match a page.</p>
+      <Link to="/" className="btn-ghost">
         Back home
       </Link>
     </div>
@@ -57,7 +58,7 @@ function Shell() {
 
   return (
     <LocaleContext.Provider value={locale}>
-      <div className="min-h-screen bg-ink-950 text-white">
+      <div className="min-h-screen bg-ink-950 text-paper">
         <Header tier={tier} onSignIn={handleSignIn} onSignOut={handleSignOut} />
         <main>
           <Outlet />

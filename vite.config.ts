@@ -9,13 +9,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'fonts/*.woff2'],
       manifest: {
         name: 'HypeStream',
         short_name: 'HypeStream',
         description: 'Your entertainment. One place.',
-        theme_color: '#0b0b10',
-        background_color: '#0b0b10',
+        theme_color: '#080e0f',
+        background_color: '#080e0f',
         display: 'standalone',
         start_url: '/',
         icons: [
