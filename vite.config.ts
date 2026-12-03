@@ -41,6 +41,10 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    proxy: { '/api': { target: BFF, changeOrigin: true } }
+    proxy: { '/api': { target: BFF, changeOrigin: true } },
+    // A hosted preview reaches the dev server by hostname, and Vite 5.4 has no
+    // CLI flag for the host allowlist. The extra hosts travel in an env var
+    // (comma-separated) so no session-specific hostname has to be committed.
+    allowedHosts: process.env.PREVIEW_HOST?.split(',').map((host) => host.trim()).filter(Boolean)
   }
 });

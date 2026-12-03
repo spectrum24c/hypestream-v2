@@ -39,6 +39,13 @@ export const api = {
 
   person: (id: string, signal?: AbortSignal) => request<PersonDetail>(`/person/${id}`, { signal }),
 
-  play: (type: MediaType, id: string, signal?: AbortSignal) =>
-    request<PlayResponse>(`/subject/${type}/${id}/play`, { signal })
+  // Season and episode are part of the request: a series registers its sources
+  // per episode, so playback must ask for the episode that was clicked.
+  play: (type: MediaType, id: string, query: { season?: number | null; episode?: number | null } = {}, signal?: AbortSignal) => {
+    const search = new URLSearchParams();
+    if (type === 'tv' && query.season) search.set('season', String(query.season));
+    if (type === 'tv' && query.episode) search.set('episode', String(query.episode));
+    const suffix = search.toString();
+    return request<PlayResponse>(`/subject/${type}/${id}/play${suffix ? `?${suffix}` : ''}`, { signal });
+  }
 };

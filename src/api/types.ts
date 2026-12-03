@@ -91,11 +91,29 @@ export interface PlaySource {
   protected: boolean;
 }
 
+export interface WatchProvider {
+  name: string;
+  logo: string | null;
+}
+
+/** Where-to-watch for a title HypeStream has no licence to stream. */
+export interface WatchProviders {
+  region: string;
+  link: string | null;
+  flatrate: WatchProvider[];
+  free: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+}
+
 export interface PlayResponse {
   subjectId: string;
   playSessionId: string;
+  available: boolean;
+  region: string;
   gate: { limited: boolean; freeSeconds: number };
   sources: PlaySource[];
+  providers: WatchProviders | null;
 }
 
 export interface SessionResponse {

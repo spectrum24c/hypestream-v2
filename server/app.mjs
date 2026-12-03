@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sourcesFor, watchRegion } from './catalogue.mjs';
 import {
   PLAY_HEADER_KEY,
   mintToken,
@@ -32,10 +33,9 @@ const V2 = '/api/v2';
 const FALLBACK_TMDB_KEY = '2e9a87541f587145bd811002d0fb9252';
 const TMDB_KEY = process.env.TMDB_API_KEY || FALLBACK_TMDB_KEY;
 
-// Demo fixtures: the catalogue comes from TMDB, the streams are public test
-// assets so the playback contract can be exercised without shipping content.
-const DEMO_HLS = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
-const DEMO_DASH = 'https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd';
+// The catalogue (titles) comes from TMDB. Playback comes from data/sources.json,
+// so a title only plays when it has a licensed source of its own; everything
+// else is handed to where-to-watch rather than a placeholder stream.
 const IMG = 'https://image.tmdb.org/t/p';
 
 // Sort fields each media type accepts on /discover. The date field is named
@@ -112,6 +112,26 @@ function rewritePlaylist(text, baseUrl, sourceId) {
 }
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// Where a title can legally be watched, per TMDB. Only consulted when the title
+// has no licensed source of its own.
+async function watchProviders(type, id, region) {
+  const data = await tmdb(`/${type}/${id}/watch/providers`);
+  const bucket = data?.results?.[region] ?? null;
+  const pack = (list) =>
+    (list || [])
+      .map((p) => ({ name: p.provider_name, logo: p.logo_path ? `${IMG}/w92${p.logo_path}` : null }))
+      .slice(0, 8);
+
+  return {
+    region,
+    link: bucket?.link || null,
+    flatrate: pack(bucket?.flatrate),
+    free: pack(bucket?.free),
+    rent: pack(bucket?.rent),
+    buy: pack(bucket?.buy)
+  };
+}
 
 export function createApp() {
   const app = express();
@@ -331,28 +351,36 @@ export function createApp() {
   }));
 
   app.get(`${V2}/subject/:type/:id/play`, wrap(async (req, res) => {
+    const type = req.params.type === 'tv' ? 'tv' : 'movie';
+    const season = Number(req.query.season) || null;
+    const episode = Number(req.query.episode) || null;
     const playSessionId = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
-    const sources = [
-      { sourceId: 'hls', label: 'Auto', playbackType: 'hls', format: 'HLS', resolutions: 'Auto', upstream: DEMO_HLS },
-      { sourceId: 'dash', label: 'DASH 1080p', playbackType: 'dash', format: 'DASH', resolutions: '1080p', upstream: DEMO_DASH }
-    ].map((s) => ({
+    // One entry per title, so the film that plays is always the film whose card
+    // was clicked. A missing entry is answered honestly with provider links.
+    const sources = sourcesFor(type, req.params.id, season, episode).map((s) => ({
       sourceId: s.sourceId,
       label: s.label,
-      playbackType: s.playbackType,
-      format: s.format,
-      resolutions: s.resolutions,
+      playbackType: s.playbackType === 'dash' ? 'dash' : 'hls',
+      format: s.format || (s.playbackType === 'dash' ? 'DASH' : 'HLS'),
+      resolutions: s.resolutions || 'Auto',
       url: signMediaUrl(s.sourceId, s.upstream),
       signHeaderKey: PLAY_HEADER_KEY,
       signCookie: playCookie(s.sourceId),
       protected: true
     }));
 
+    const region = watchRegion();
+    const providers = sources.length ? null : await watchProviders(type, req.params.id, region).catch(() => null);
+
     res.json({
       subjectId: req.params.id,
       playSessionId,
+      available: sources.length > 0,
+      region,
       gate: { limited: false, freeSeconds: 0 },
-      sources
+      sources,
+      providers
     });
   }));
 

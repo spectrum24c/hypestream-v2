@@ -1,13 +1,50 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/endpoints';
-import type { Flags, MediaType, PlayResponse, SeasonDetail, SubjectDetail } from '../api/types';
+import type { Flags, MediaType, PlayResponse, SeasonDetail, SubjectDetail, WatchProviders } from '../api/types';
 import HypePlayer from '../player/HypePlayer';
 import Icon from '../components/Icon';
 import Spinner from '../components/Spinner';
 import { probeCapabilities, type Capabilities } from '../lib/capabilities';
 import { useHref } from '../i18n/useHref';
 import { findProgress, saveProgress } from '../lib/library';
+
+const PROVIDER_GROUPS = [
+  ['flatrate', 'Included with'],
+  ['free', 'Free'],
+  ['rent', 'Rent'],
+  ['buy', 'Buy']
+] as const;
+
+function ProviderList({ providers }: { providers: WatchProviders }) {
+  return (
+    <div className="space-y-2.5">
+      {PROVIDER_GROUPS.map(([key, label]) => {
+        const list = providers[key];
+        if (!list.length) return null;
+        return (
+          <div key={key} className="flex flex-wrap items-center gap-2">
+            <span className="w-[92px] shrink-0 text-[11px] uppercase tracking-wide text-mist-600">{label}</span>
+            {list.map((provider) => (
+              <a
+                key={`${key}-${provider.name}`}
+                href={providers.link ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-paper/15 px-3 py-1.5 text-xs text-paper/85 transition-colors hover:border-lamp-500/60 hover:text-paper"
+              >
+                {provider.logo ? (
+                  <img src={provider.logo} alt="" loading="lazy" className="h-4 w-4 rounded-[3px]" />
+                ) : null}
+                {provider.name}
+              </a>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function positiveInt(value: string | null): number | null {
   if (!value) return null;
@@ -53,7 +90,7 @@ export default function Watch() {
     setError(null);
     setSubject(null);
     Promise.all([
-      api.play(mediaType, id, controller.signal),
+      api.play(mediaType, id, { season, episode }, controller.signal),
       api.flags(controller.signal),
       api.subject(mediaType, id, controller.signal).catch(() => null)
     ])
@@ -66,7 +103,7 @@ export default function Watch() {
         if (err.name !== 'AbortError') setError(err.message);
       });
     return () => controller.abort();
-  }, [mediaType, id]);
+  }, [mediaType, id, season, episode]);
 
   // The episode guide drives prev/next and the on-screen episode name.
   useEffect(() => {
@@ -163,10 +200,48 @@ export default function Watch() {
           onTime={handleTime}
         />
       ) : (
-        <div className="panel p-8 text-sm text-mist-400">No playable source for this runtime.</div>
+        <section className="panel space-y-5 p-6 sm:p-7">
+          <div className="space-y-2">
+            <h2 className="font-display text-[22px] leading-none text-paper">Not in the catalogue</h2>
+            <p className="max-w-xl text-[13px] leading-6 text-mist-400">
+              HypeStream only plays titles it is licensed to stream, so {heading} is not playable here.
+              It is available from the services below.
+            </p>
+          </div>
+
+          {play.providers &&
+          play.providers.flatrate.length +
+            play.providers.free.length +
+            play.providers.rent.length +
+            play.providers.buy.length >
+            0 ? (
+            <ProviderList providers={play.providers} />
+          ) : (
+            <p className="text-[13px] text-mist-500">
+              No streaming provider is listed for {play.region}. Availability differs by country.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            {play.providers?.link ? (
+              <a
+                href={play.providers.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-ghost !px-4 !py-2 !text-[13px]"
+              >
+                All options on TMDB
+                <Icon name="arrow-right" className="h-3.5 w-3.5" />
+              </a>
+            ) : null}
+            <span className="text-[11px] text-mist-600">
+              Playing here requires a licensed source for this title.
+            </span>
+          </div>
+        </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`flex flex-wrap items-center gap-2 ${sources.length ? '' : 'hidden'}`}>
         <span className="mr-1 text-xs text-mist-600">Source</span>
         {sources.map((item, i) => (
           <button
@@ -216,23 +291,25 @@ export default function Watch() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <section className="panel space-y-3 p-5">
-          <h2 className="text-[13px] font-medium text-paper">Playback handoff</h2>
-          <dl className="space-y-1.5 text-xs">
-            {[
-              ['Engine', source?.playbackType ?? 'n/a'],
-              ['Signed header', source?.signHeaderKey ?? 'n/a'],
-              ['Cookie', `${source?.signCookie?.slice(0, 16)}…`],
-              ['Gate', play.gate.limited ? 'limited' : 'open']
-            ].map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4">
-                <dt className="text-mist-600">{label}</dt>
-                <dd className="truncate font-mono text-[11px] text-paper/80">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+      <div className={`grid gap-4 ${source ? 'sm:grid-cols-2' : ''}`}>
+        {source ? (
+          <section className="panel space-y-3 p-5">
+            <h2 className="text-[13px] font-medium text-paper">Playback handoff</h2>
+            <dl className="space-y-1.5 text-xs">
+              {[
+                ['Engine', source.playbackType],
+                ['Signed header', source.signHeaderKey],
+                ['Cookie', `${source.signCookie.slice(0, 16)}…`],
+                ['Gate', play.gate.limited ? 'limited' : 'open']
+              ].map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <dt className="text-mist-600">{label}</dt>
+                  <dd className="truncate font-mono text-[11px] text-paper/80">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
 
         <section className="panel space-y-3 p-5">
           <h2 className="text-[13px] font-medium text-paper">Runtime probe</h2>
