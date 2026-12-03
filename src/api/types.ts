@@ -49,6 +49,36 @@ export interface SubjectDetail extends Card {
   similar: Card[];
 }
 
+export interface Episode {
+  number: number;
+  name: string;
+  overview: string;
+  runtime: number | null;
+  airDate: string | null;
+  rating: number | null;
+  still: string | null;
+}
+
+export interface SeasonDetail {
+  season: number;
+  name: string;
+  overview: string;
+  poster: string | null;
+  episodes: Episode[];
+}
+
+export interface PersonDetail {
+  id: string;
+  name: string;
+  photo: string | null;
+  biography: string;
+  birthday: string | null;
+  deathday: string | null;
+  placeOfBirth: string | null;
+  department: string | null;
+  knownFor: Card[];
+}
+
 export interface PlaySource {
   sourceId: string;
   label: string;

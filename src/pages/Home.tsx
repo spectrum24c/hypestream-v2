@@ -5,11 +5,51 @@ import type { HomeResponse } from '../api/types';
 import Rail from '../components/Rail';
 import Spinner from '../components/Spinner';
 import { useHref } from '../i18n/useHref';
+import { continueWatching, type ProgressEntry } from '../lib/library';
+
+function ResumeCard({ entry, href }: { entry: ProgressEntry; href: (path: string) => string }) {
+  const watched = entry.duration ? Math.min(entry.position / entry.duration, 1) : 0;
+  const query = entry.season !== null && entry.episode !== null ? `?season=${entry.season}&episode=${entry.episode}` : '';
+  return (
+    <Link to={href(`/watch/${entry.type}/${entry.id}${query}`)} className="group w-[220px] shrink-0 snap-start">
+      <div className="relative aspect-video overflow-hidden rounded-2xl bg-ink-800 ring-1 ring-white/10 transition group-hover:ring-hype-500/60">
+        {entry.backdrop || entry.poster ? (
+          <img
+            src={(entry.backdrop ?? entry.poster) as string}
+            alt={entry.title}
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        ) : null}
+        <div className="absolute inset-0 grid place-items-center bg-black/40">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink-950">▶</span>
+        </div>
+        <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
+          <div className="h-full bg-hype-500" style={{ width: `${Math.round(watched * 100)}%` }} />
+        </div>
+      </div>
+      <p className="mt-2 truncate text-sm font-medium text-white/90">{entry.title}</p>
+      <p className="text-[11px] uppercase tracking-wider text-white/40">
+        {entry.type === 'tv' && entry.season !== null
+          ? `S${entry.season} · E${entry.episode ?? 1}`
+          : entry.type === 'tv'
+            ? 'Series'
+            : 'Film'}
+        {entry.duration ? ` · ${Math.max(1, Math.round((entry.duration - entry.position) / 60))} min left` : ''}
+      </p>
+    </Link>
+  );
+}
 
 export default function Home() {
   const href = useHref();
   const [data, setData] = useState<HomeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resume, setResume] = useState<ProgressEntry[]>([]);
+
+  useEffect(() => {
+    setResume(continueWatching());
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +95,22 @@ export default function Home() {
                 More info
               </Link>
             </div>
+          </div>
+        </section>
+      ) : null}
+
+      {resume.length ? (
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between px-5 sm:px-8">
+            <h2 className="text-lg font-semibold tracking-tight text-white/90">Continue watching</h2>
+            <Link to={href('/list')} className="text-[11px] uppercase tracking-widest text-white/30 hover:text-white/60">
+              My list
+            </Link>
+          </div>
+          <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-5 pb-2 sm:px-8">
+            {resume.map((entry) => (
+              <ResumeCard key={`${entry.type}-${entry.id}-${entry.season ?? '-'}-${entry.episode ?? '-'}`} entry={entry} href={href} />
+            ))}
           </div>
         </section>
       ) : null}

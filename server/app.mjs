@@ -38,6 +38,13 @@ const DEMO_HLS = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
 const DEMO_DASH = 'https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd';
 const IMG = 'https://image.tmdb.org/t/p';
 
+// Sort fields each media type accepts on /discover. The date field is named
+// differently per type; anything else falls back to popularity.
+const SORT_FIELDS = {
+  movie: ['popularity.desc', 'vote_average.desc', 'vote_count.desc', 'primary_release_date.desc'],
+  tv: ['popularity.desc', 'vote_average.desc', 'vote_count.desc', 'first_air_date.desc']
+};
+
 const cache = new Map();
 const TTL = 5 * 60 * 1000;
 
@@ -219,10 +226,21 @@ export function createApp() {
 
   app.get(`${V2}/browse/:type`, wrap(async (req, res) => {
     const type = req.params.type === 'tv' ? 'tv' : 'movie';
+    // Rating sorts without a vote floor surface one-vote titles, so keep the
+    // discover response usable for a "top rated" view.
+    // Only fields this media type understands: a date sort named for the other
+    // type is rejected upstream and would turn a filter choice into a 502.
+    const allowed = SORT_FIELDS[type];
+    const requested = String(req.query.sort || '');
+    const sort = allowed.includes(requested) ? requested : 'popularity.desc';
     const data = await tmdb(`/discover/${type}`, {
       page: req.query.page || 1,
       with_genres: req.query.genre,
-      sort_by: req.query.sort || 'popularity.desc'
+      sort_by: sort,
+      'vote_count.gte': sort.startsWith('vote_average') || sort.startsWith('vote_count') ? 200 : undefined,
+      // "Newest" must not surface titles dated in the future.
+      'primary_release_date.lte': type === 'movie' ? new Date().toISOString().slice(0, 10) : undefined,
+      'first_air_date.lte': type === 'tv' ? new Date().toISOString().slice(0, 10) : undefined
     });
     res.json({
       items: (data.results || []).map((r) => card(r, type)),
@@ -258,6 +276,54 @@ export function createApp() {
   /* ---------------------------------------------------------------- */
   /* Playback: per-source signed handoff                               */
   /* ---------------------------------------------------------------- */
+
+  // Episode guide: the season the detail page opens when a series is picked.
+  app.get(`${V2}/subject/tv/:id/season/:season`, wrap(async (req, res) => {
+    const season = Number(req.params.season);
+    if (!Number.isInteger(season) || season < 0) {
+      return res.status(400).json({ error: 'bad_season', message: `Season ${req.params.season} is not a valid season number.` });
+    }
+    const data = await tmdb(`/tv/${req.params.id}/season/${season}`);
+    res.json({
+      season: data.season_number,
+      name: data.name || `Season ${season}`,
+      overview: data.overview || '',
+      poster: data.poster_path ? `${IMG}/w342${data.poster_path}` : null,
+      episodes: (data.episodes || []).map((ep) => ({
+        number: ep.episode_number,
+        name: ep.name || `Episode ${ep.episode_number}`,
+        overview: ep.overview || '',
+        runtime: ep.runtime ?? null,
+        airDate: ep.air_date || null,
+        rating:
+          typeof ep.vote_average === 'number' && ep.vote_average > 0 ? Number(ep.vote_average.toFixed(1)) : null,
+        still: ep.still_path ? `${IMG}/w300${ep.still_path}` : null
+      }))
+    });
+  }));
+
+  // Cast and crew pages: who they are plus what they are known for.
+  app.get(`${V2}/person/:id`, wrap(async (req, res) => {
+    const [person, credits] = await Promise.all([
+      tmdb(`/person/${req.params.id}`),
+      tmdb(`/person/${req.params.id}/combined_credits`)
+    ]);
+    res.json({
+      id: String(person.id),
+      name: person.name,
+      photo: person.profile_path ? `${IMG}/w342${person.profile_path}` : null,
+      biography: person.biography || '',
+      birthday: person.birthday || null,
+      deathday: person.deathday || null,
+      placeOfBirth: person.place_of_birth || null,
+      department: person.known_for_department || null,
+      knownFor: (credits.cast || [])
+        .filter((c) => c.media_type === 'movie' || c.media_type === 'tv')
+        .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+        .slice(0, 20)
+        .map((c) => card(c, c.media_type))
+    });
+  }));
 
   app.get(`${V2}/subject/:type/:id/play`, wrap(async (req, res) => {
     const playSessionId = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;

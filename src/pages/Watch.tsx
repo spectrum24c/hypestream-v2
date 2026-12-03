@@ -1,22 +1,36 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/endpoints';
-import type { Flags, MediaType, PlayResponse } from '../api/types';
+import type { Flags, MediaType, PlayResponse, SeasonDetail, SubjectDetail } from '../api/types';
 import HypePlayer from '../player/HypePlayer';
 import Spinner from '../components/Spinner';
 import { probeCapabilities, type Capabilities } from '../lib/capabilities';
 import { useHref } from '../i18n/useHref';
+import { findProgress, saveProgress } from '../lib/library';
+
+function positiveInt(value: string | null): number | null {
+  if (!value) return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 export default function Watch() {
   const { type, id } = useParams();
+  const [params] = useSearchParams();
   const href = useHref();
   const mediaType: MediaType = type === 'tv' ? 'tv' : 'movie';
+
+  const season = mediaType === 'tv' ? positiveInt(params.get('season')) : null;
+  const episode = mediaType === 'tv' ? positiveInt(params.get('episode')) : null;
 
   const [play, setPlay] = useState<PlayResponse | null>(null);
   const [flags, setFlags] = useState<Flags | null>(null);
   const [caps, setCaps] = useState<Capabilities | null>(null);
+  const [subject, setSubject] = useState<SubjectDetail | null>(null);
+  const [guide, setGuide] = useState<SeasonDetail | null>(null);
   const [index, setIndex] = useState(0);
-  const [fatal, setFatal] = useState<string | null>(null);
+  // Remember which source failed so a fallback is not reported as an error.
+  const [fatal, setFatal] = useState<{ reason: string; index: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,10 +50,16 @@ export default function Watch() {
     setIndex(0);
     setFatal(null);
     setError(null);
-    Promise.all([api.play(mediaType, id, controller.signal), api.flags(controller.signal)])
-      .then(([playData, flagData]) => {
+    setSubject(null);
+    Promise.all([
+      api.play(mediaType, id, controller.signal),
+      api.flags(controller.signal),
+      api.subject(mediaType, id, controller.signal).catch(() => null)
+    ])
+      .then(([playData, flagData, subjectData]) => {
         setPlay(playData);
         setFlags(flagData);
+        setSubject(subjectData);
       })
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message);
@@ -47,24 +67,78 @@ export default function Watch() {
     return () => controller.abort();
   }, [mediaType, id]);
 
+  // The episode guide drives prev/next and the on-screen episode name.
+  useEffect(() => {
+    if (!id || season === null) {
+      setGuide(null);
+      return;
+    }
+    const controller = new AbortController();
+    api
+      .season(id, season, controller.signal)
+      .then(setGuide)
+      .catch(() => setGuide(null));
+    return () => controller.abort();
+  }, [id, season]);
+
   const sources = useMemo(() => {
     if (!play) return [];
     return play.sources.filter((source) => source.playbackType !== 'dash' || flags?.dash !== false);
   }, [play, flags]);
 
   const source = sources[Math.min(index, Math.max(sources.length - 1, 0))];
+  const current = guide?.episodes.find((item) => item.number === episode) ?? null;
+  const previous = guide && episode ? guide.episodes.find((item) => item.number === episode - 1) : null;
+  const next = guide && episode ? guide.episodes.find((item) => item.number === episode + 1) : null;
+
+  const startAt = useMemo(
+    () => (id ? findProgress(mediaType, id, season, episode)?.position ?? 0 : 0),
+    [id, mediaType, season, episode]
+  );
+
+  // The handler stays stable so the player is not torn down and rebuilt every
+  // render; the live index and source count are read through refs.
+  const indexRef = useRef(0);
+  const sourceCountRef = useRef(0);
+  indexRef.current = index;
+  sourceCountRef.current = sources.length;
 
   const handleFatal = useCallback((reason: string) => {
-    setFatal(reason);
-    setIndex((current) => current + 1);
+    const at = indexRef.current;
+    setFatal({ reason, index: at });
+    if (at + 1 < sourceCountRef.current) setIndex(at + 1);
   }, []);
+
+  const handleTime = useCallback(
+    (position: number, duration: number) => {
+      if (!id || !duration || position < 5) return;
+      saveProgress({
+        id,
+        type: mediaType,
+        title: subject?.title ?? id,
+        poster: subject?.poster ?? null,
+        backdrop: subject?.backdrop ?? null,
+        season,
+        episode,
+        position,
+        duration
+      });
+    },
+    [id, mediaType, season, episode, subject]
+  );
 
   if (error) return <p className="px-5 py-10 text-sm text-hype-400 sm:px-8">{error}</p>;
   if (!play) return <Spinner label="Preparing playback" />;
 
+  const heading = subject?.title ?? `Title ${id}`;
+  const subheading =
+    season !== null && episode !== null
+      ? `S${season} · E${episode}${current ? ` — ${current.name}` : ''}`
+      : subject?.year ?? null;
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-5 py-8 sm:px-8">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to={href(`/title/${mediaType}/${id}`)} className="text-sm text-white/50 hover:text-white">
           Back to title
         </Link>
@@ -73,8 +147,22 @@ export default function Watch() {
         </p>
       </div>
 
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
+        {subheading ? <p className="text-xs uppercase tracking-widest text-white/40">{subheading}</p> : null}
+      </div>
+
       {source ? (
-        <HypePlayer source={source} onFatal={handleFatal} />
+        // Remount per episode: the same element with a new resume point would
+        // keep playing the episode that is already loaded.
+        <HypePlayer
+          key={`${mediaType}-${id}-${season ?? 'm'}-${episode ?? 'm'}`}
+          source={source}
+          poster={subject?.backdrop}
+          onFatal={handleFatal}
+          startAt={startAt}
+          onTime={handleTime}
+        />
       ) : (
         <div className="rounded-3xl border border-white/10 bg-white/5 p-8 text-sm text-white/50">
           No playable source for this runtime.
@@ -97,8 +185,34 @@ export default function Watch() {
             {item.label}
           </button>
         ))}
-        {fatal ? <span className="text-[11px] text-hype-400">fallback after {fatal}</span> : null}
+        {fatal ? (
+          <span className="text-[11px] text-hype-400">
+            {fatal.index === index ? `playback error: ${fatal.reason}` : `fallback after ${fatal.reason}`}
+          </span>
+        ) : null}
       </div>
+
+      {season !== null && episode !== null ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {previous ? (
+            <Link to={href(`/watch/tv/${id}?season=${season}&episode=${previous.number}`)} className="btn-ghost !px-4 !py-2 !text-xs">
+              ← E{previous.number} {previous.name}
+            </Link>
+          ) : null}
+          {next ? (
+            <Link
+              to={href(`/watch/tv/${id}?season=${season}&episode=${next.number}`)}
+              className="btn-primary !px-4 !py-2 !text-xs"
+            >
+              Next: E{next.number} {next.name} →
+            </Link>
+          ) : (
+            <Link to={href(`/title/tv/${id}`)} className="btn-ghost !px-4 !py-2 !text-xs">
+              End of season · back to episodes
+            </Link>
+          )}
+        </div>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <section className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4">

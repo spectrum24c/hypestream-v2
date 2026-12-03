@@ -4,7 +4,9 @@ import type {
   HomeResponse,
   MediaType,
   Paged,
+  PersonDetail,
   PlayResponse,
+  SeasonDetail,
   SessionResponse,
   SubjectDetail,
   Card
@@ -23,14 +25,19 @@ export const api = {
   genres: (type: MediaType, signal?: AbortSignal) =>
     request<{ genres: { id: number; name: string }[] }>(`/genres/${type}`, { signal }),
 
-  browse: (type: MediaType, genre: string | null, page = 1, signal?: AbortSignal) =>
+  browse: (type: MediaType, genre: string | null, page = 1, sort = 'popularity.desc', signal?: AbortSignal) =>
     request<Paged<Card>>(
-      `/browse/${type}?page=${page}${genre ? `&genre=${encodeURIComponent(genre)}` : ''}`,
+      `/browse/${type}?page=${page}&sort=${encodeURIComponent(sort)}${genre ? `&genre=${encodeURIComponent(genre)}` : ''}`,
       { signal }
     ),
 
   subject: (type: MediaType, id: string, signal?: AbortSignal) =>
     request<SubjectDetail>(`/subject/${type}/${id}`, { signal }),
+
+  season: (id: string, season: number, signal?: AbortSignal) =>
+    request<SeasonDetail>(`/subject/tv/${id}/season/${season}`, { signal }),
+
+  person: (id: string, signal?: AbortSignal) => request<PersonDetail>(`/person/${id}`, { signal }),
 
   play: (type: MediaType, id: string, signal?: AbortSignal) =>
     request<PlayResponse>(`/subject/${type}/${id}/play`, { signal })

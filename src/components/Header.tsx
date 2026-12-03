@@ -14,7 +14,8 @@ const NAV = [
   { to: '/', label: 'Home' },
   { to: '/browse/movie', label: 'Films' },
   { to: '/browse/tv', label: 'Series' },
-  { to: '/search', label: 'Search' }
+  { to: '/search', label: 'Search' },
+  { to: '/list', label: 'My List' }
 ];
 
 export default function Header({ tier, onSignIn, onSignOut }: Props) {

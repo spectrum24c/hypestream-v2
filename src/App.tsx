@@ -6,6 +6,8 @@ import Browse from './pages/Browse';
 import Search from './pages/Search';
 import Detail from './pages/Detail';
 import Watch from './pages/Watch';
+import Library from './pages/Library';
+import Person from './pages/Person';
 import { LOCALES, RTL, isLocale, setActiveLocale, type Locale } from './i18n/locales';
 import { LocaleContext, splitLocale } from './i18n/LocaleContext';
 import { getTier, onTierChange, signInDemo, signOut, type Tier } from './api/client';
@@ -73,6 +75,8 @@ export default function App() {
       { path: 'browse/:type', element: <Browse /> },
       { path: 'title/:type/:id', element: <Detail /> },
       { path: 'watch/:type/:id', element: <Watch /> },
+      { path: 'actor/:id', element: <Person /> },
+      { path: 'list', element: <Library /> },
       { path: '*', element: <NotFound /> }
     ],
     []

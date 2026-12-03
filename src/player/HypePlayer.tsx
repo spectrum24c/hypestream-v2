@@ -7,6 +7,10 @@ interface Props {
   source: PlaySource;
   poster?: string | null;
   onFatal: (reason: string) => void;
+  /** Seconds to seek to once metadata is known (resume point). */
+  startAt?: number;
+  /** Called at most every few seconds with the current position. */
+  onTime?: (position: number, duration: number) => void;
 }
 
 type Cleanup = () => void;
@@ -16,8 +20,37 @@ type Cleanup = () => void;
  * the runtime probe, and the signed play header is attached at the request
  * layer so it applies to the manifest and every segment.
  */
-export default function HypePlayer({ source, poster, onFatal }: Props) {
+export default function HypePlayer({ source, poster, onFatal, startAt = 0, onTime }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Resume: seek once the engine knows the duration, and only when the saved
+  // point is past the opening titles.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const seek = () => {
+      if (startAt > 5 && Number.isFinite(video.duration) && startAt < video.duration - 10) {
+        video.currentTime = startAt;
+      }
+    };
+    video.addEventListener('loadedmetadata', seek);
+    return () => video.removeEventListener('loadedmetadata', seek);
+  }, [source, startAt]);
+
+  // Progress is sampled rather than written on every timeupdate tick.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !onTime) return;
+    let last = 0;
+    const tick = () => {
+      const now = Date.now();
+      if (now - last < 5000) return;
+      last = now;
+      onTime(video.currentTime, video.duration || 0);
+    };
+    video.addEventListener('timeupdate', tick);
+    return () => video.removeEventListener('timeupdate', tick);
+  }, [onTime]);
 
   useEffect(() => {
     const video = videoRef.current;
