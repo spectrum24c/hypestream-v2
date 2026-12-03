@@ -142,9 +142,6 @@ export default function Watch() {
         <Link to={href(`/title/${mediaType}/${id}`)} className="text-sm text-white/50 hover:text-white">
           Back to title
         </Link>
-        <p className="text-[11px] uppercase tracking-widest text-white/30">
-          session {play.playSessionId.slice(0, 14)}
-        </p>
       </div>
 
       <div className="space-y-1">

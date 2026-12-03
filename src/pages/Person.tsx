@@ -51,7 +51,7 @@ export default function Person() {
             ))}
           </dl>
           {person.biography ? (
-            <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-white/60 line-clamp-[12]">
+            <p className="max-w-3xl text-sm leading-relaxed text-white/60 line-clamp-[12]">
               {person.biography}
             </p>
           ) : (

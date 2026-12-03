@@ -115,16 +115,18 @@ export default function Detail() {
     );
   }, [detail]);
 
-  // The first real season is not always season 1 (specials and gaps exist).
+  // The first real season is not always season 1 (specials and gaps exist),
+  // and Play follows whichever season is open in the guide.
   const firstSeason = detail?.seasons.find((item) => item.number > 0 && item.episodes > 0) ?? null;
+  const playSeason = season ?? firstSeason?.number ?? null;
 
   const playHref = useMemo(() => {
     if (!detail) return href('/');
-    if (detail.type === 'tv' && firstSeason) {
-      return href(`/watch/tv/${detail.id}?season=${firstSeason.number}&episode=1`);
+    if (detail.type === 'tv' && playSeason !== null) {
+      return href(`/watch/tv/${detail.id}?season=${playSeason}&episode=1`);
     }
     return href(`/watch/${detail.type}/${detail.id}`);
-  }, [detail, firstSeason, href]);
+  }, [detail, playSeason, href]);
 
   if (error) return <p className="px-5 py-10 text-sm text-hype-400 sm:px-8">{error}</p>;
   if (!detail) return <Spinner label="Loading title" />;
@@ -142,7 +144,8 @@ export default function Detail() {
         </div>
       </div>
 
-      <div className="mx-auto -mt-32 max-w-6xl px-5 sm:px-8">
+      {/* relative keeps the title block above the positioned backdrop/scrim */}
+      <div className="relative mx-auto -mt-32 max-w-6xl px-5 sm:px-8">
         <div className="flex flex-col gap-6 sm:flex-row">
           {detail.poster ? (
             <img
@@ -176,7 +179,7 @@ export default function Detail() {
 
             <div className="flex gap-2 pt-1">
               <Link to={playHref} className="btn-primary">
-                {detail.type === 'tv' && firstSeason ? `Play S${firstSeason.number} E1` : 'Play'}
+                {detail.type === 'tv' && playSeason !== null ? `Play S${playSeason} E1` : 'Play'}
               </Link>
               <button type="button" onClick={handleToggle} className="btn-ghost">
                 {saved ? 'In my list ✓' : 'Add to list'}

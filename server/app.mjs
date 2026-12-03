@@ -317,8 +317,13 @@ export function createApp() {
       deathday: person.deathday || null,
       placeOfBirth: person.place_of_birth || null,
       department: person.known_for_department || null,
+      // Talk, news and reality appearances dominate raw popularity, so keep the
+      // "Known for" row to actual titles.
       knownFor: (credits.cast || [])
         .filter((c) => c.media_type === 'movie' || c.media_type === 'tv')
+        .filter((c) => !(c.genre_ids || []).some((id) => [10767, 10763, 10764].includes(id)))
+        // Talk-show guest spots are credited as "Self", not as a role.
+        .filter((c) => !/^self\b/i.test(c.character || ''))
         .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
         .slice(0, 20)
         .map((c) => card(c, c.media_type))
