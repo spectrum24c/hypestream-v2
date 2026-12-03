@@ -27,6 +27,21 @@ npm run dev               # BFF on :8787, app on :5173
 
 `npm run build` typechecks and produces a Workbox-prefixed bundle in `dist/`.
 
+## Deploying
+
+The API is a Node service, so a static-only host will 404 every `/api/v2/*` call.
+This repo ships a Vercel function at `api/v2/[...path].js` that mounts the exact
+same Express app `npm run dev:api` runs locally, plus `vercel.json` for the SPA
+fallback.
+
+1. Import the repo on Vercel. The Vite preset and the function are detected.
+2. Add `TMDB_API_KEY` under Project Settings > Environment Variables.
+3. Redeploy.
+
+Check the deployment with `GET /api/v2/health`. It returns
+`{"ok":true,"tmdb":true,...}` when the key is live, and the catalogue endpoints
+answer `503 catalogue_not_configured` with an actionable message when it is not.
+
 ## How playback is gated
 
 1. `GET /api/v2/subject/:type/:id/play` returns sources. Each one carries

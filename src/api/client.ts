@@ -37,6 +37,39 @@ function adopt(payload: { token?: string; tier?: Tier }) {
   }
 }
 
+/** Pull a readable message out of whatever shape the host returned. */
+export function messageFrom(detail: unknown, status: number): string {
+  const seen = new Set<unknown>();
+  const walk = (value: unknown, depth: number): string | null => {
+    if (depth > 4 || value === null || value === undefined) return null;
+    if (typeof value === 'string') return value.trim() ? value.trim() : null;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (typeof value === 'object') {
+      if (seen.has(value)) return null;
+      seen.add(value);
+      const record = value as Record<string, unknown>;
+      for (const key of ['message', 'error', 'detail', 'reason', 'code']) {
+        const nested = walk(record[key], depth + 1);
+        if (nested) return nested;
+      }
+    }
+    return null;
+  };
+
+  const found = walk(detail, 0);
+  if (found && !/^[0-9]+$/.test(found)) return found;
+  if (status === 404) return 'The API is not reachable on this host (404).';
+  return `Request failed (${status}).`;
+}
+
+function codeFrom(detail: unknown): string | undefined {
+  if (detail && typeof detail === 'object' && 'error' in detail) {
+    const value = (detail as Record<string, unknown>).error;
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -92,8 +125,17 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (!res.ok) {
-    const detail = await res.json().catch(() => ({}));
-    throw new ApiError(detail.message || detail.error || `request failed (${res.status})`, res.status, detail.error);
+    // A host can answer with anything: JSON, plain text, or a nested error
+    // object like {"error":{"code","message"}}. Never hand an object to Error,
+    // which is how you end up rendering "[object Object]".
+    const raw = await res.text().catch(() => '');
+    let detail: unknown = null;
+    try {
+      detail = raw ? JSON.parse(raw) : null;
+    } catch {
+      detail = raw;
+    }
+    throw new ApiError(messageFrom(detail, res.status), res.status, codeFrom(detail));
   }
 
   return (await res.json()) as T;
