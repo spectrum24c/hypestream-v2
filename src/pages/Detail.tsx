@@ -63,7 +63,7 @@ function EpisodeRow({
 export default function Detail() {
   const { type, id } = useParams();
   const href = useHref();
-  const mediaType: MediaType = type === 'tv' ? 'tv' : 'movie';
+  const mediaType: MediaType = type === 'tv' ? 'tv' : type === 'archive' ? 'archive' : 'movie';
 
   const [detail, setDetail] = useState<SubjectDetail | null>(null);
   const [error, setError] = useState<string | null>(null);

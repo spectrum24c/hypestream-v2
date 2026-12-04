@@ -56,7 +56,7 @@ export default function Watch() {
   const { type, id } = useParams();
   const [params] = useSearchParams();
   const href = useHref();
-  const mediaType: MediaType = type === 'tv' ? 'tv' : 'movie';
+  const mediaType: MediaType = type === 'tv' ? 'tv' : type === 'archive' ? 'archive' : 'movie';
 
   const season = mediaType === 'tv' ? positiveInt(params.get('season')) : null;
   const episode = mediaType === 'tv' ? positiveInt(params.get('episode')) : null;

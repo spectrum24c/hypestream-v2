@@ -60,6 +60,17 @@ export default function HypePlayer({ source, poster, onFatal, startAt = 0, onTim
     let cleanup: Cleanup = () => {};
     let cancelled = false;
 
+    const attachNative = () => {
+      // A progressive MP4 plays straight from the element. A native src cannot
+      // carry a header, so this path relies on the expiring signed URL, which
+      // the edge enforces for mp4 sources.
+      video.src = source.url;
+      cleanup = () => {
+        video.removeAttribute('src');
+        video.load();
+      };
+    };
+
     const attachHls = () => {
       if (Hls.isSupported()) {
         const hls = new Hls({
@@ -107,6 +118,7 @@ export default function HypePlayer({ source, poster, onFatal, startAt = 0, onTim
     };
 
     if (source.playbackType === 'dash') void attachDash();
+    else if (source.playbackType === 'mp4') attachNative();
     else attachHls();
 
     return () => {

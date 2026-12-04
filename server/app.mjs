@@ -1,6 +1,7 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { sourcesFor, watchRegion } from './catalogue.mjs';
 import {
@@ -44,6 +45,58 @@ const SORT_FIELDS = {
   movie: ['popularity.desc', 'vote_average.desc', 'vote_count.desc', 'primary_release_date.desc'],
   tv: ['popularity.desc', 'vote_average.desc', 'vote_count.desc', 'first_air_date.desc']
 };
+
+
+const ARCHIVE_SEARCH = 'https://archive.org/advancedsearch.php';
+const ARCHIVE_META = 'https://archive.org/metadata';
+const ARCHIVE_IMG = 'https://archive.org/services/img';
+
+function plainText(value, limit = 320) {
+  if (!value) return '';
+  const raw = Array.isArray(value) ? value.join(' ') : String(value);
+  const text = raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z]+;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > limit ? `${text.slice(0, limit).trimEnd()}...` : text;
+}
+
+async function archiveSearch(query, rows = 14) {
+  const url = new URL(ARCHIVE_SEARCH);
+  url.searchParams.set('q', query);
+  for (const field of ['identifier', 'title', 'year', 'description']) url.searchParams.append('fl[]', field);
+  url.searchParams.set('rows', String(rows));
+  url.searchParams.set('page', '1');
+  url.searchParams.set('output', 'json');
+  const res = await fetch(url, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`archive search ${res.status}`);
+  const json = await res.json();
+  return json?.response?.docs ?? [];
+}
+
+function archiveCard(doc) {
+  return {
+    id: doc.identifier,
+    type: 'archive',
+    title: plainText(doc.title, 90) || doc.identifier,
+    overview: plainText(doc.description, 220),
+    year: doc.year ? String(doc.year) : null,
+    rating: null,
+    poster: `${ARCHIVE_IMG}/${doc.identifier}`,
+    backdrop: null
+  };
+}
+
+async function archiveFiles(id) {
+  const res = await fetch(`${ARCHIVE_META}/${encodeURIComponent(id)}`, { headers: { accept: 'application/json' } });
+  if (!res.ok) return null;
+  const meta = await res.json();
+  const files = (meta?.files ?? [])
+    .filter((f) => /\.mp4$/i.test(f.name ?? '') && Number(f.size ?? 0) > 1_000_000)
+    .sort((a, b) => Number(b.size ?? 0) - Number(a.size ?? 0));
+  return { meta, files };
+}
 
 const cache = new Map();
 const TTL = 5 * 60 * 1000;
@@ -209,6 +262,16 @@ export function createApp() {
   });
 
   app.get(`${V2}/home`, wrap(async (_req, res) => {
+    // archive.org needs no key and no licence, so the catalogue always has
+    // something real to play even before a TMDB key is configured
+    const archiveRail = await archiveSearch('collection:feature_films AND mediatype:movies')
+      .then((docs) => ({
+        id: 'archive',
+        title: 'Public domain',
+        items: docs.filter((doc) => doc.identifier).map(archiveCard)
+      }))
+      .catch(() => null);
+
     const [trending, movies, series, upcoming] = await Promise.all([
       tmdb('/trending/all/week'),
       tmdb('/movie/popular'),
@@ -218,6 +281,7 @@ export function createApp() {
     res.json({
       rails: [
         { id: 'trending', title: 'Trending now', items: trending.results.map((r) => card(r, r.media_type === 'tv' ? 'tv' : 'movie')) },
+        ...(archiveRail ? [archiveRail] : []),
         { id: 'movies', title: 'Popular movies', items: movies.results.map((r) => card(r, 'movie')) },
         { id: 'series', title: 'Popular series', items: series.results.map((r) => card(r, 'tv')) },
         { id: 'upcoming', title: 'Coming soon', items: upcoming.results.map((r) => card(r, 'movie')) }
@@ -350,6 +414,75 @@ export function createApp() {
     });
   }));
 
+  app.get(`${V2}/archive/home`, wrap(async (_req, res) => {
+    const docs = await archiveSearch('collection:feature_films AND mediatype:movies');
+    res.json({
+      rail: { id: 'archive', title: 'Public domain', items: docs.filter((d) => d.identifier).map(archiveCard) }
+    });
+  }));
+
+  app.get(`${V2}/archive/:id`, wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const found = await archiveFiles(id);
+    if (!found) return res.status(404).json({ error: 'not_found', message: 'No such film on archive.org' });
+    const info = found.meta?.metadata ?? {};
+    const subjects = Array.isArray(info.subject)
+      ? info.subject
+      : String(info.subject || '').split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+
+    res.json({
+      id,
+      type: 'archive',
+      title: plainText(info.title, 90) || id,
+      overview: plainText(info.description, 600),
+      year: info.year ? String(info.year) : info.date ? String(info.date).slice(0, 4) : null,
+      rating: null,
+      poster: `${ARCHIVE_IMG}/${id}`,
+      backdrop: null,
+      tagline: null,
+      runtime: null,
+      genres: subjects.slice(0, 4),
+      seasons: [],
+      cast: [],
+      similar: []
+    });
+  }));
+
+  app.get(`${V2}/archive/:id/play`, wrap(async (req, res) => {
+    const id = String(req.params.id);
+    const found = await archiveFiles(id);
+    if (!found) return res.status(404).json({ error: 'not_found', message: 'No such film on archive.org' });
+    if (!found.files.length) {
+      return res.status(404).json({ error: 'no_stream', message: 'This film has no playable MP4 on archive.org' });
+    }
+
+    const sources = found.files.slice(0, 2).map((file, index) => {
+      const upstream = `https://archive.org/download/${encodeURIComponent(id)}/${file.name.split('/').map(encodeURIComponent).join('/')}`;
+      return {
+        sourceId: 'mp4',
+        label: index === 0 ? 'Direct' : 'Alternate',
+        playbackType: 'mp4',
+        format: 'MP4',
+        resolutions: index === 0 ? 'Source' : 'Alternate',
+        url: signMediaUrl('mp4', upstream, 60 * 60 * 2),
+        // A native src cannot carry a header, so the expiring signature is the
+        // credential for this path. The edge enforces that.
+        signHeaderKey: '',
+        signCookie: '',
+        protected: true
+      };
+    });
+
+    res.json({
+      subjectId: id,
+      playSessionId: `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+      available: true,
+      region: watchRegion(),
+      gate: { limited: false, freeSeconds: 0 },
+      sources
+    });
+  }));
+
   app.get(`${V2}/subject/:type/:id/play`, wrap(async (req, res) => {
     const type = req.params.type === 'tv' ? 'tv' : 'movie';
     const season = Number(req.query.season) || null;
@@ -397,7 +530,8 @@ export function createApp() {
     }
 
     const upstream = Buffer.from(String(u), 'base64url').toString('utf8');
-    if (!playCookieAccepted(sourceId, req.get(PLAY_HEADER_KEY) || '')) {
+    const needsHeader = sourceId !== 'mp4';
+    if (needsHeader && !playCookieAccepted(sourceId, req.get(PLAY_HEADER_KEY) || '')) {
       return res.status(403).json({
         error: 'missing_play_header',
         message: `This stream requires the ${PLAY_HEADER_KEY} header.`,
@@ -413,9 +547,19 @@ export function createApp() {
       type.includes('mpegurl') || type.includes('dash+xml') || upstream.endsWith('.m3u8') || upstream.endsWith('.mpd');
 
     if (!isManifest) {
+      // Stream the bytes instead of buffering a whole film, and honour Range so
+      // the browser can seek.
+      res.status(upstreamRes.status);
       res.setHeader('content-type', type);
       res.setHeader('cache-control', 'public, max-age=3600');
-      return res.send(Buffer.from(await upstreamRes.arrayBuffer()));
+      res.setHeader('accept-ranges', 'bytes');
+      const contentRange = upstreamRes.headers.get('content-range');
+      if (contentRange) res.setHeader('content-range', contentRange);
+      const length = upstreamRes.headers.get('content-length');
+      if (length) res.setHeader('content-length', length);
+      if (!upstreamRes.body) return res.end();
+      Readable.fromWeb(upstreamRes.body).pipe(res);
+      return;
     }
 
     let body = await upstreamRes.text();

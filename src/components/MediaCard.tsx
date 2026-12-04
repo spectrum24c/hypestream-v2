@@ -6,7 +6,7 @@ export default function MediaCard({ item }: { item: Card }) {
   const href = useHref();
   return (
     <Link to={href(`/title/${item.type}/${item.id}`)} className="group block w-full">
-      <div className="print aspect-[2/3]">
+      <div className={item.type === 'archive' ? 'print aspect-[16/10]' : 'print aspect-[2/3]'}>
         {item.poster ? (
           <img
             src={item.poster}
@@ -28,7 +28,7 @@ export default function MediaCard({ item }: { item: Card }) {
       </div>
       <p className="mt-2.5 truncate text-[13.5px] font-medium text-paper/90 group-hover:text-paper">{item.title}</p>
       <p className="mt-0.5 text-xs text-mist-600">
-        {item.type === 'tv' ? 'Series' : 'Film'}
+        {item.type === 'archive' ? 'Public domain' : item.type === 'tv' ? 'Series' : 'Film'}
         {item.year ? (
           <>
             <span className="mx-1.5 text-mist-600/50">/</span>

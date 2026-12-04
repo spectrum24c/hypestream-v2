@@ -1,4 +1,4 @@
-export type MediaType = 'movie' | 'tv';
+export type MediaType = 'movie' | 'tv' | 'archive';
 
 export interface Card {
   id: string;
@@ -82,7 +82,7 @@ export interface PersonDetail {
 export interface PlaySource {
   sourceId: string;
   label: string;
-  playbackType: 'hls' | 'dash';
+  playbackType: 'hls' | 'dash' | 'mp4';
   format: string;
   resolutions: string;
   url: string;

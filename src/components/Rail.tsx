@@ -12,7 +12,14 @@ export default function Rail({ rail }: { rail: RailModel }) {
       </div>
       <div className="no-scrollbar flex snap-x gap-3.5 overflow-x-auto px-5 pb-2 sm:px-8">
         {rail.items.map((item) => (
-          <div key={`${rail.id}-${item.type}-${item.id}`} className="w-[148px] shrink-0 snap-start sm:w-[172px]">
+          <div
+            key={`${rail.id}-${item.type}-${item.id}`}
+            className={
+              item.type === 'archive'
+                ? 'w-[204px] shrink-0 snap-start sm:w-[232px]'
+                : 'w-[148px] shrink-0 snap-start sm:w-[172px]'
+            }
+          >
             <MediaCard item={item} />
           </div>
         ))}

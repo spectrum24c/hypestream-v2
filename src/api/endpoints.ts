@@ -32,7 +32,13 @@ export const api = {
     ),
 
   subject: (type: MediaType, id: string, signal?: AbortSignal) =>
-    request<SubjectDetail>(`/subject/${type}/${id}`, { signal }),
+    request<SubjectDetail>(
+      type === 'archive' ? `/archive/${id}` : `/subject/${type}/${id}`,
+      { signal }
+    ),
+
+  archiveHome: (signal?: AbortSignal) =>
+    request<{ rail: { id: string; title: string; items: Card[] } }>('/archive/home', { signal }),
 
   season: (id: string, season: number, signal?: AbortSignal) =>
     request<SeasonDetail>(`/subject/tv/${id}/season/${season}`, { signal }),
@@ -46,6 +52,7 @@ export const api = {
     if (type === 'tv' && query.season) search.set('season', String(query.season));
     if (type === 'tv' && query.episode) search.set('episode', String(query.episode));
     const suffix = search.toString();
+    if (type === 'archive') return request<PlayResponse>(`/archive/${id}/play`, { signal });
     return request<PlayResponse>(`/subject/${type}/${id}/play${suffix ? `?${suffix}` : ''}`, { signal });
   }
 };
