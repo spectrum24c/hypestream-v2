@@ -138,21 +138,22 @@ export default function Detail() {
   if (error) return <p className="px-5 py-10 text-sm text-danger sm:px-8">{error}</p>;
   if (!detail) return <Spinner label="Loading title" />;
 
+  // A title with no backdrop gets no empty band: the page starts at the poster.
+  const hasBackdrop = Boolean(detail.backdrop);
+
   return (
     <div className="pb-20">
-      <div className="relative">
-        <div className="h-[48vh] min-h-[320px] w-full overflow-hidden">
-          {detail.backdrop ? (
-            <img src={detail.backdrop} alt="" className="h-full w-full object-cover opacity-70" />
-          ) : (
-            <div className="h-full w-full bg-ink-800" />
-          )}
-          <div className="absolute inset-0 scrim-b" />
+      {hasBackdrop ? (
+        <div className="relative">
+          <div className="h-[48vh] min-h-[320px] w-full overflow-hidden">
+            <img src={detail.backdrop ?? undefined} alt="" className="h-full w-full object-cover opacity-70" />
+            <div className="absolute inset-0 scrim-b" />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {/* relative keeps the title block above the positioned backdrop/scrim */}
-      <div className="relative mx-auto -mt-36 max-w-6xl px-5 sm:px-8">
+      <div className={`relative mx-auto max-w-6xl px-5 sm:px-8 ${hasBackdrop ? '-mt-36' : 'pt-10'}`}>
         <div className="flex flex-col gap-7 sm:flex-row sm:gap-9">
           {detail.poster ? (
             <img
@@ -166,7 +167,7 @@ export default function Detail() {
             <div className="space-y-2">
               <h1 className="font-display text-[clamp(2.2rem,4.4vw,3.4rem)] leading-[0.95] text-paper">{detail.title}</h1>
               <p className="text-[13px] text-mist-400">
-                {detail.type === 'tv' ? 'Series' : 'Film'}
+                {detail.type === 'tv' ? 'Series' : detail.type === 'archive' ? 'Public domain' : 'Film'}
                 {detail.year ? (
                   <>
                     <span className="mx-1.5 text-mist-600/50">/</span>
