@@ -106,6 +106,9 @@ body {
   .btn-quiet {
     @apply btn px-0 text-sm text-mist-400 hover:text-paper;
   }
+  .btn-sm {
+    @apply px-4 py-2 text-[13px];
+  }
   .chip {
     @apply shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-200;
   }
@@ -123,8 +126,9 @@ body {
   .panel {
     @apply rounded-panel border border-paper/10 bg-ink-900;
   }
+  /* A quiet hairline, so the section title carries the row and not a gradient. */
   .rail-rule {
-    @apply h-px flex-1 bg-gradient-to-r from-lamp-500/45 via-paper/10 to-transparent;
+    @apply h-px flex-1 bg-paper/10;
   }
   .meta {
     @apply text-[13px] text-mist-400;

@@ -25,7 +25,7 @@ function ResumeCard({ entry, href }: { entry: ProgressEntry; href: (path: string
             src={(entry.backdrop ?? entry.poster) as string}
             alt={entry.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-85"
+            className="h-full w-full object-cover"
           />
         ) : null}
         <div className="absolute inset-0 bg-ink-950/25 transition-colors group-hover:bg-ink-950/10" />
@@ -39,7 +39,7 @@ function ResumeCard({ entry, href }: { entry: ProgressEntry; href: (path: string
           <div className="h-full bg-lamp-500" style={{ width: `${Math.round(watched * 100)}%` }} />
         </div>
       </div>
-      <p className="mt-2.5 truncate text-[13.5px] font-medium text-paper/90 group-hover:text-paper">{entry.title}</p>
+      <p className="mt-2.5 truncate text-[13px] font-medium text-paper/90 group-hover:text-paper">{entry.title}</p>
       <p className="mt-0.5 text-xs text-mist-600">
         {context}
         {entry.duration ? (
@@ -128,7 +128,7 @@ export default function Home() {
       {resume.length ? (
         <section className="space-y-4">
           <div className="flex items-baseline gap-4 px-5 sm:px-8">
-            <h2 className="font-display text-[23px] leading-none text-paper">Continue watching</h2>
+            <h2 className="font-display text-[22px] leading-none text-paper">Continue watching</h2>
             <span className="rail-rule" aria-hidden="true" />
             <Link to={href('/list')} className="text-xs text-mist-400 transition-colors hover:text-paper">
               My list

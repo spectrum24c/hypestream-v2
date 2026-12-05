@@ -24,7 +24,7 @@ function ProviderList({ providers }: { providers: WatchProviders }) {
         if (!list.length) return null;
         return (
           <div key={key} className="flex flex-wrap items-center gap-2">
-            <span className="w-[92px] shrink-0 text-[11px] uppercase tracking-wide text-mist-600">{label}</span>
+            <span className="w-[96px] shrink-0 text-xs text-mist-500">{label}</span>
             {list.map((provider) => (
               <a
                 key={`${key}-${provider.name}`}
@@ -228,13 +228,13 @@ export default function Watch() {
                 href={play.providers.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-ghost !px-4 !py-2 !text-[13px]"
+                className="btn-ghost btn-sm"
               >
                 All options on TMDB
                 <Icon name="arrow-right" className="h-3.5 w-3.5" />
               </a>
             ) : null}
-            <span className="text-[11px] text-mist-600">
+            <span className="text-xs text-mist-500">
               Playing here requires a licensed source for this title.
             </span>
           </div>
@@ -252,13 +252,13 @@ export default function Watch() {
               setIndex(i);
             }}
             aria-pressed={i === index}
-            className={i === index ? 'chip-on !text-xs' : 'chip-off !text-xs'}
+            className={i === index ? 'chip-on' : 'chip-off'}
           >
             {item.label}
           </button>
         ))}
         {fatal ? (
-          <span className="text-[11px] text-danger">
+          <span className="text-xs text-danger">
             {fatal.index === index ? `Playback error: ${fatal.reason}` : `Switched source after ${fatal.reason}`}
           </span>
         ) : null}
@@ -269,7 +269,7 @@ export default function Watch() {
           {previous ? (
             <Link
               to={href(`/watch/tv/${id}?season=${season}&episode=${previous.number}`)}
-              className="btn-ghost !px-4 !py-2 !text-[13px]"
+              className="btn-ghost btn-sm"
             >
               <Icon name="arrow-left" className="h-3.5 w-3.5" />
               E{previous.number} {previous.name}
@@ -278,13 +278,13 @@ export default function Watch() {
           {next ? (
             <Link
               to={href(`/watch/tv/${id}?season=${season}&episode=${next.number}`)}
-              className="btn-primary !px-4 !py-2 !text-[13px]"
+              className="btn-primary btn-sm"
             >
               Next: E{next.number} {next.name}
               <Icon name="arrow-right" className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <Link to={href(`/title/tv/${id}`)} className="btn-ghost !px-4 !py-2 !text-[13px]">
+            <Link to={href(`/title/tv/${id}`)} className="btn-ghost btn-sm">
               End of season, back to episodes
             </Link>
           )}

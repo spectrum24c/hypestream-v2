@@ -43,7 +43,7 @@ export default function Library() {
                   )}
                   <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-transparent transition-colors group-hover:ring-lamp-500/70" />
                 </div>
-                <p className="mt-2.5 truncate text-[13.5px] font-medium text-paper/90 group-hover:text-paper">{entry.title}</p>
+                <p className="mt-2.5 truncate text-[13px] font-medium text-paper/90 group-hover:text-paper">{entry.title}</p>
                 <p className="mt-0.5 text-xs text-mist-600">
                   {entry.type === 'tv' ? 'Series' : 'Film'}
                   {entry.year ? (

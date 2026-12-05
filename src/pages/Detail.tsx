@@ -189,7 +189,7 @@ export default function Detail() {
             </div>
 
             {detail.tagline ? (
-              <p className="font-display text-[22px] italic leading-snug text-lamp-300/90">{detail.tagline}</p>
+              <p className="font-display text-[22px] leading-snug text-lamp-300/90">{detail.tagline}</p>
             ) : null}
             <p className="text-[15px] leading-7 text-paper/70">{detail.overview}</p>
 

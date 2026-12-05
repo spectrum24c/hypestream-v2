@@ -6,7 +6,7 @@ export default function Rail({ rail }: { rail: RailModel }) {
   return (
     <section className="space-y-4">
       <div className="flex items-baseline gap-4 px-5 sm:px-8">
-        <h2 className="font-display text-[23px] leading-none text-paper">{rail.title}</h2>
+        <h2 className="font-display text-[22px] leading-none text-paper">{rail.title}</h2>
         <span className="rail-rule" aria-hidden="true" />
         <span className="text-xs tabular-nums text-mist-600">{rail.items.length}</span>
       </div>

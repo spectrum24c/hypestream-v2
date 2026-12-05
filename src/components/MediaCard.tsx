@@ -12,7 +12,7 @@ export default function MediaCard({ item }: { item: Card }) {
             src={item.poster}
             alt={item.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-85"
+            className="h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full items-center justify-center px-3 text-center text-xs text-mist-500">
@@ -26,7 +26,7 @@ export default function MediaCard({ item }: { item: Card }) {
           </div>
         ) : null}
       </div>
-      <p className="mt-2.5 truncate text-[13.5px] font-medium text-paper/90 group-hover:text-paper">{item.title}</p>
+      <p className="mt-2.5 truncate text-[13px] font-medium text-paper/90 group-hover:text-paper">{item.title}</p>
       <p className="mt-0.5 text-xs text-mist-600">
         {item.type === 'archive' ? 'Public domain' : item.type === 'tv' ? 'Series' : 'Film'}
         {item.year ? (

@@ -25,7 +25,7 @@ function NavItem({ to, label }: { to: string; label: string }) {
       to={href(to)}
       end={to === '/'}
       className={({ isActive }) =>
-        `relative shrink-0 py-1 text-[13.5px] transition-colors ${
+        `relative shrink-0 py-1 text-[13px] transition-colors ${
           isActive ? 'text-paper' : 'text-mist-400 hover:text-paper'
         }`
       }
@@ -61,7 +61,7 @@ export default function Header({ tier, onSignIn, onSignOut }: Props) {
     <header className="sticky top-0 z-40 border-b border-paper/10 bg-ink-950/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-5 sm:px-8">
         <NavLink to={href('/')} className="flex items-center gap-2.5">
-          <span className="h-[7px] w-[7px] rounded-full bg-lamp-500 shadow-[0_0_12px_rgba(226,160,63,0.85)]" />
+          <span className="h-2 w-2 rounded-full bg-lamp-500" />
           <span className="font-display text-[22px] leading-none tracking-tight">HypeStream</span>
         </NavLink>
 

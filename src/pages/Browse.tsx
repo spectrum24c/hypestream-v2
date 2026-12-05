@@ -113,7 +113,7 @@ export default function Browse() {
             {mediaType === 'tv' ? 'Series' : 'Films'}
           </h1>
           <p className="text-[13px] text-mist-500">
-            {loading ? 'Loading the catalogue' : `${items.length} of ${totalPages} pages`}
+            {loading ? 'Loading the catalogue' : `Page ${page} of ${totalPages}`}
           </p>
         </div>
         <label className="flex items-center gap-2 text-[13px] text-mist-500">
@@ -132,7 +132,7 @@ export default function Browse() {
         </label>
       </div>
 
-      <div className="no-scrollbar -mx-5 flex max-w-full gap-1 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+      <div className="no-scrollbar -mx-5 flex max-w-full gap-1 overflow-x-auto px-5 sm:mx-0 sm:px-0 md:flex-wrap md:overflow-visible">
         <button type="button" onClick={() => setGenre(null)} className={genre === null ? 'chip-on' : 'chip-off'}>
           All
         </button>
