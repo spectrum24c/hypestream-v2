@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/endpoints';
-import type { Flags, MediaType, PlayResponse, SeasonDetail, SubjectDetail, WatchProviders } from '../api/types';
+import type { Flags, MediaType, PlayResponse, SeasonDetail, SubjectDetail, WatchProvider, WatchProviders } from '../api/types';
 import HypePlayer from '../player/HypePlayer';
 import Icon from '../components/Icon';
 import Spinner from '../components/Spinner';
@@ -9,29 +9,53 @@ import { probeCapabilities, type Capabilities } from '../lib/capabilities';
 import { useHref } from '../i18n/useHref';
 import { findProgress, saveProgress } from '../lib/library';
 
-const PROVIDER_GROUPS = [
-  ['flatrate', 'Included with'],
-  ['free', 'Free'],
-  ['rent', 'Rent'],
-  ['buy', 'Buy']
-] as const;
+function uniqueByName(list: WatchProvider[]) {
+  const seen = new Set<string>();
+  return list.filter((provider) => {
+    if (seen.has(provider.name)) return false;
+    seen.add(provider.name);
+    return true;
+  });
+}
+
+/**
+ * Rent and buy list the same shops more often than not, and the choice between
+ * them is not a choice of service. When they largely overlap, say it once.
+ */
+function providerRows(providers: WatchProviders) {
+  const rows: { label: string; list: WatchProvider[] }[] = [];
+  const { flatrate, free, rent, buy } = providers;
+
+  if (flatrate.length) rows.push({ label: 'Included with', list: flatrate });
+  if (free.length) rows.push({ label: 'Free', list: free });
+
+  const overlap = rent.filter((provider) => buy.some((other) => other.name === provider.name)).length;
+  const mostlyTheSame = rent.length > 0 && buy.length > 0 && overlap / Math.max(rent.length, buy.length) >= 0.5;
+
+  if (mostlyTheSame) {
+    rows.push({ label: 'Rent or buy', list: uniqueByName([...rent, ...buy]) });
+  } else {
+    if (rent.length) rows.push({ label: 'Rent', list: rent });
+    if (buy.length) rows.push({ label: 'Buy', list: buy });
+  }
+
+  return rows;
+}
 
 function ProviderList({ providers }: { providers: WatchProviders }) {
   return (
-    <div className="space-y-2.5">
-      {PROVIDER_GROUPS.map(([key, label]) => {
-        const list = providers[key];
-        if (!list.length) return null;
-        return (
-          <div key={key} className="flex flex-wrap items-center gap-2">
-            <span className="w-[96px] shrink-0 text-xs text-mist-500">{label}</span>
+    <div className="space-y-3">
+      {providerRows(providers).map(({ label, list }) => (
+        <div key={label} className="space-y-2">
+          <p className="text-xs text-mist-500">{label}</p>
+          <div className="flex flex-wrap gap-1.5">
             {list.map((provider) => (
               <a
-                key={`${key}-${provider.name}`}
+                key={`${label}-${provider.name}`}
                 href={providers.link ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-paper/15 px-3 py-1.5 text-xs text-paper/85 transition-colors hover:border-lamp-500/60 hover:text-paper"
+                className="inline-flex items-center gap-2 rounded-full border border-paper/15 px-2.5 py-1.5 text-xs text-paper/85 transition-colors hover:border-lamp-500/60 hover:text-paper"
               >
                 {provider.logo ? (
                   <img src={provider.logo} alt="" loading="lazy" className="h-4 w-4 rounded-[3px]" />
@@ -40,8 +64,17 @@ function ProviderList({ providers }: { providers: WatchProviders }) {
               </a>
             ))}
           </div>
-        );
-      })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-t border-paper/10 py-2 first:border-t-0 first:pt-0">
+      <dt className="text-xs text-mist-600">{label}</dt>
+      <dd className="truncate font-mono text-[11px] text-paper/80">{value}</dd>
     </div>
   );
 }
@@ -169,168 +202,213 @@ export default function Watch() {
   if (!play) return <Spinner label="Preparing playback" />;
 
   const heading = subject?.title ?? `Title ${id}`;
-  const subheading =
+  const kind = subject?.type === 'tv' ? 'Series' : subject?.type === 'archive' ? 'Public domain' : 'Film';
+  const episodeLine =
     season !== null && episode !== null
       ? `Season ${season}, episode ${episode}${current ? `: ${current.name}` : ''}`
-      : subject?.year ?? null;
+      : null;
+  const meta = [
+    kind,
+    subject?.year,
+    subject?.runtime ? `${subject.runtime} min` : null,
+    subject?.rating ? subject.rating.toFixed(1) : null
+  ].filter(Boolean) as string[];
+
+  const providerTotal = play.providers
+    ? play.providers.flatrate.length + play.providers.free.length + play.providers.rent.length + play.providers.buy.length
+    : 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7 px-5 py-8 sm:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to={href(`/title/${mediaType}/${id}`)} className="inline-flex items-center gap-2 text-sm text-mist-400 transition-colors hover:text-paper">
-          <Icon name="arrow-left" className="h-4 w-4" />
-          Back to title
-        </Link>
-      </div>
+    <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <Link
+        to={href(`/title/${mediaType}/${id}`)}
+        className="inline-flex items-center gap-2 text-sm text-mist-400 transition-colors hover:text-paper"
+      >
+        <Icon name="arrow-left" className="h-4 w-4" />
+        Back to title
+      </Link>
 
-      <div className="space-y-2">
-        <h1 className="font-display text-[clamp(2rem,3.6vw,2.8rem)] leading-[1] text-paper">{heading}</h1>
-        {subheading ? <p className="text-[13px] text-mist-400">{subheading}</p> : null}
-      </div>
-
-      {source ? (
-        // Remount per episode: the same element with a new resume point would
-        // keep playing the episode that is already loaded.
-        <HypePlayer
-          key={`${mediaType}-${id}-${season ?? 'm'}-${episode ?? 'm'}`}
-          source={source}
-          poster={subject?.backdrop}
-          onFatal={handleFatal}
-          startAt={startAt}
-          onTime={handleTime}
-        />
-      ) : (
-        <section className="panel space-y-5 p-6 sm:p-7">
-          <div className="space-y-2">
-            <h2 className="font-display text-[22px] leading-none text-paper">Not in the catalogue</h2>
-            <p className="max-w-xl text-[13px] leading-6 text-mist-400">
-              HypeStream only plays titles it is licensed to stream, so {heading} is not playable here.
-              It is available from the services below.
-            </p>
-          </div>
-
-          {play.providers &&
-          play.providers.flatrate.length +
-            play.providers.free.length +
-            play.providers.rent.length +
-            play.providers.buy.length >
-            0 ? (
-            <ProviderList providers={play.providers} />
-          ) : (
-            <p className="text-[13px] text-mist-500">
-              No streaming provider is listed for {play.region}. Availability differs by country.
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            {play.providers?.link ? (
-              <a
-                href={play.providers.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-ghost btn-sm"
-              >
-                All options on TMDB
-                <Icon name="arrow-right" className="h-3.5 w-3.5" />
-              </a>
-            ) : null}
-            <span className="text-xs text-mist-500">
-              Playing here requires a licensed source for this title.
-            </span>
-          </div>
-        </section>
-      )}
-
-      <div className={`flex flex-wrap items-center gap-2 ${sources.length ? '' : 'hidden'}`}>
-        <span className="mr-1 text-xs text-mist-600">Source</span>
-        {sources.map((item, i) => (
-          <button
-            key={item.sourceId}
-            type="button"
-            onClick={() => {
-              setFatal(null);
-              setIndex(i);
-            }}
-            aria-pressed={i === index}
-            className={i === index ? 'chip-on' : 'chip-off'}
-          >
-            {item.label}
-          </button>
-        ))}
-        {fatal ? (
-          <span className="text-xs text-danger">
-            {fatal.index === index ? `Playback error: ${fatal.reason}` : `Switched source after ${fatal.reason}`}
-          </span>
-        ) : null}
-      </div>
-
-      {season !== null && episode !== null ? (
-        <div className="flex flex-wrap items-center gap-3 border-t border-paper/10 pt-6">
-          {previous ? (
-            <Link
-              to={href(`/watch/tv/${id}?season=${season}&episode=${previous.number}`)}
-              className="btn-ghost btn-sm"
-            >
-              <Icon name="arrow-left" className="h-3.5 w-3.5" />
-              E{previous.number} {previous.name}
-            </Link>
-          ) : null}
-          {next ? (
-            <Link
-              to={href(`/watch/tv/${id}?season=${season}&episode=${next.number}`)}
-              className="btn-primary btn-sm"
-            >
-              Next: E{next.number} {next.name}
-              <Icon name="arrow-right" className="h-3.5 w-3.5" />
-            </Link>
-          ) : (
-            <Link to={href(`/title/tv/${id}`)} className="btn-ghost btn-sm">
-              End of season, back to episodes
-            </Link>
-          )}
-        </div>
-      ) : null}
-
-      <div className={`grid gap-4 ${source ? 'sm:grid-cols-2' : ''}`}>
-        {source ? (
-          <section className="panel space-y-3 p-5">
-            <h2 className="text-[13px] font-medium text-paper">Playback handoff</h2>
-            <dl className="space-y-1.5 text-xs">
-              {[
-                ['Engine', source.playbackType],
-                ['Signed header', source.signHeaderKey],
-                ['Cookie', `${source.signCookie.slice(0, 16)}…`],
-                ['Gate', play.gate.limited ? 'limited' : 'open']
-              ].map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4">
-                  <dt className="text-mist-600">{label}</dt>
-                  <dd className="truncate font-mono text-[11px] text-paper/80">{value}</dd>
-                </div>
+      <div className="mt-6 grid items-start gap-9 lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-10">
+        <div className="min-w-0 space-y-6">
+          <header className="space-y-2.5">
+            <h1 className="font-display text-[clamp(2rem,3.4vw,2.9rem)] leading-[1] text-paper">{heading}</h1>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mist-400">
+              {meta.map((item, i) => (
+                <span key={item} className="flex items-center gap-2">
+                  {i > 0 ? <span className="text-mist-600/50">/</span> : null}
+                  <span className="tabular-nums">{item}</span>
+                </span>
               ))}
-            </dl>
-          </section>
-        ) : null}
+            </p>
+            {episodeLine ? <p className="text-[13px] text-mist-500">{episodeLine}</p> : null}
+          </header>
 
-        <section className="panel space-y-3 p-5">
-          <h2 className="text-[13px] font-medium text-paper">Runtime probe</h2>
-          <dl className="space-y-1.5 text-xs">
-            {[
-              ['MSE', caps?.mse],
-              ['HLS native', caps?.hlsNative],
-              ['DASH H.264', caps?.dashH264],
-              ['DASH H.265', caps?.dashH265],
-              ['DASH AV1', caps?.dashAV1],
-              ['H.264 smooth', caps?.h264.smooth]
-            ].map(([label, value]) => (
-              <div key={String(label)} className="flex justify-between gap-4">
-                <dt className="text-mist-600">{String(label)}</dt>
-                <dd className={value ? 'text-ok' : 'text-mist-500'}>
-                  {value === null || value === undefined ? 'unknown' : value ? 'yes' : 'no'}
-                </dd>
+          {source ? (
+            // Remount per episode: the same element with a new resume point would
+            // keep playing the episode that is already loaded.
+            <HypePlayer
+              key={`${mediaType}-${id}-${season ?? 'm'}-${episode ?? 'm'}`}
+              source={source}
+              poster={subject?.backdrop}
+              onFatal={handleFatal}
+              startAt={startAt}
+              onTime={handleTime}
+            />
+          ) : (
+            <section className="relative overflow-hidden rounded-print bg-ink-900 ring-1 ring-inset ring-paper/10">
+              {subject?.backdrop ? (
+                <img src={subject.backdrop} alt="" className="aspect-video w-full object-cover opacity-45" />
+              ) : (
+                <div className="aspect-video w-full bg-ink-800" />
+              )}
+              <div className="absolute inset-0 scrim-b" />
+              <div className="absolute inset-x-0 bottom-0 space-y-2 p-6 sm:p-8">
+                <h2 className="font-display text-[clamp(1.5rem,2.2vw,1.9rem)] leading-none text-paper">
+                  Not in the catalogue
+                </h2>
+                <p className="max-w-md text-[13px] leading-6 text-mist-400">
+                  HypeStream only plays titles it is licensed to stream. See where this one is streaming.
+                </p>
               </div>
-            ))}
-          </dl>
-        </section>
+            </section>
+          )}
+
+          {source && sources.length > 1 ? (
+            <p className="text-xs text-mist-600">
+              Source <span className="ml-1 text-paper/80">{source.label}</span>
+            </p>
+          ) : null}
+
+          {fatal ? (
+            <p className="text-xs text-danger">
+              {fatal.index === index ? `Playback error: ${fatal.reason}` : `Switched source after ${fatal.reason}`}
+            </p>
+          ) : null}
+
+          {season !== null && episode !== null ? (
+            <div className="flex flex-wrap items-center gap-3 border-t border-paper/10 pt-6">
+              {previous ? (
+                <Link
+                  to={href(`/watch/tv/${id}?season=${season}&episode=${previous.number}`)}
+                  className="btn-ghost btn-sm"
+                >
+                  <Icon name="arrow-left" className="h-3.5 w-3.5" />
+                  E{previous.number} {previous.name}
+                </Link>
+              ) : null}
+              {next ? (
+                <Link
+                  to={href(`/watch/tv/${id}?season=${season}&episode=${next.number}`)}
+                  className="btn-primary btn-sm"
+                >
+                  Next: E{next.number} {next.name}
+                  <Icon name="arrow-right" className="h-3.5 w-3.5" />
+                </Link>
+              ) : (
+                <Link to={href(`/title/tv/${id}`)} className="btn-ghost btn-sm">
+                  End of season, back to episodes
+                </Link>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          {source ? (
+            <section className="panel space-y-3 p-5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="font-display text-[20px] leading-none text-paper">Sources</h2>
+                <span className="text-xs tabular-nums text-mist-600">{sources.length}</span>
+              </div>
+              <div className="space-y-0.5">
+                {sources.map((item, i) => (
+                  <button
+                    key={item.sourceId}
+                    type="button"
+                    onClick={() => {
+                      setFatal(null);
+                      setIndex(i);
+                    }}
+                    aria-pressed={i === index}
+                    className="flex w-full items-center justify-between gap-3 border-t border-paper/10 py-2 text-left transition-colors first:border-t-0 first:pt-0 hover:text-paper"
+                  >
+                    <span className="min-w-0">
+                      <span className={`block truncate text-[13px] ${i === index ? 'text-paper' : 'text-mist-400'}`}>
+                        {item.label}
+                      </span>
+                      <span className="block truncate text-xs tabular-nums text-mist-600">
+                        {item.playbackType} / {item.resolutions}
+                      </span>
+                    </span>
+                    {i === index ? <span className="shrink-0 text-xs text-lamp-300">Playing</span> : null}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <section className="panel space-y-4 p-5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="font-display text-[20px] leading-none text-paper">Where to watch</h2>
+                <span className="text-xs text-mist-500" aria-label={`Region ${play.region}`}>
+                  {play.region}
+                </span>
+              </div>
+
+              {play.providers && providerTotal > 0 ? (
+                <ProviderList providers={play.providers} />
+              ) : (
+                <p className="text-[13px] leading-6 text-mist-500">
+                  No streaming provider is listed for {play.region}. Availability differs by country.
+                </p>
+              )}
+
+              {play.providers?.link ? (
+                <a
+                  href={play.providers.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ghost btn-sm w-full"
+                >
+                  All options on TMDB
+                  <Icon name="arrow-right" className="h-3.5 w-3.5" />
+                </a>
+              ) : null}
+            </section>
+          )}
+
+          <details className="group panel px-5 py-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] text-mist-400 transition-colors hover:text-paper">
+              Technical details
+              <Icon name="chevron-down" className="h-4 w-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-4 space-y-4 border-t border-paper/10 pt-4">
+              {source ? (
+                <dl>
+                  <Row label="Engine" value={source.playbackType} />
+                  <Row label="Signed header" value={source.signHeaderKey} />
+                  <Row label="Cookie" value={`${source.signCookie.slice(0, 16)}…`} />
+                  <Row label="Gate" value={play.gate.limited ? 'limited' : 'open'} />
+                </dl>
+              ) : null}
+              <dl>
+                {[
+                  ['MSE', caps?.mse],
+                  ['HLS native', caps?.hlsNative],
+                  ['DASH H.264', caps?.dashH264],
+                  ['DASH H.265', caps?.dashH265],
+                  ['DASH AV1', caps?.dashAV1],
+                  ['H.264 smooth', caps?.h264.smooth]
+                ].map(([label, value]) => (
+                  <Row
+                    key={String(label)}
+                    label={String(label)}
+                    value={value === null || value === undefined ? 'unknown' : value ? 'yes' : 'no'}
+                  />
+                ))}
+              </dl>
+            </div>
+          </details>
+        </aside>
       </div>
     </div>
   );

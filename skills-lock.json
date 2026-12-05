@@ -27,6 +27,13 @@
       "sourceType": "well-known",
       "sourceUrl": "https://uizze.sh/",
       "wellKnownDigest": "sha256:f26d607ceb3f3a6fa8c98f8dbcb2b1aeb0392de1953e826bb8893d9e49983bf9"
+    },
+    "uizze-ui": {
+      "commit": "63e3b0903250dcbefbd13dbcd212afadafc52850",
+      "computedHash": "f06dec4c69d265bd48487594cb5e663d5f5c0ea7bc96d568d82adcf6f6ed2bef",
+      "skillPath": "skills/uizze-ui/SKILL.md",
+      "source": "uizze/uizze",
+      "sourceType": "github"
     }
   },
   "version": 2

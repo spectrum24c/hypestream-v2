@@ -1,4 +1,4 @@
-type Name = 'play' | 'check' | 'plus' | 'close' | 'arrow-left' | 'arrow-right';
+type Name = 'play' | 'check' | 'plus' | 'close' | 'arrow-left' | 'arrow-right' | 'chevron-down';
 
 const PATHS: Record<Name, string> = {
   play: 'M8 5.2v13.6L19 12z',
@@ -6,7 +6,8 @@ const PATHS: Record<Name, string> = {
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
   'arrow-left': 'M19 12H5m6-7l-7 7 7 7',
-  'arrow-right': 'M5 12h14m-6-7l7 7-7 7'
+  'arrow-right': 'M5 12h14m-6-7l7 7-7 7',
+  'chevron-down': 'M6 9l6 6 6-6'
 };
 
 /** One stroked icon family for the whole app, so no glyph stand-ins leak into chrome. */
